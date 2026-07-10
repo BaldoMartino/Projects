@@ -36,29 +36,38 @@ vlib work
 vmap work work
 
 # -----------------------------------------------------------------------------
-# Step 2: Set UVVM_PATH and OSVVM_PATH (User Must Configure)
+# Step 2: Check UVVM_PATH and OSVVM_PATH (FIX D-4: No placeholder assignments)
 # -----------------------------------------------------------------------------
-echo "=== Step 2: Set UVVM_PATH and OSVVM_PATH ==="
+echo "=== Step 2: Check UVVM_PATH and OSVVM_PATH ==="
 
-# Set UVVM_PATH to your local UVVM installation
-# Example: set UVVM_PATH /path/to/UVVM
-set UVVM_PATH /path/to/UVVM
+# FIX D-4: Removed placeholder assignments (UVVM_PATH/OSVVM_PATH)
+# Check order: 1) Environment variable, 2) Tcl variable (set before sourcing script)
 
-# Set OSVVM_PATH to your local OSVVM installation (optional)
-# Example: set OSVVM_PATH /path/to/OSVVM
-set OSVVM_PATH /path/to/OSVVM
-
-# Check if UVVM_PATH is set (as Tcl variable or environment variable)
-if { ![info exists UVVM_PATH] && ![info exists ::env(UVVM_PATH)] } {
+# Check UVVM_PATH
+if { [info exists ::env(UVVM_PATH)] } {
+    set UVVM_PATH $::env(UVVM_PATH)
+    echo "UVVM_PATH set via environment: $UVVM_PATH"
+} elseif { [info exists UVVM_PATH] } {
+    echo "UVVM_PATH set via Tcl variable: $UVVM_PATH"
+} else {
     echo "ERROR: UVVM_PATH is not set!"
     echo "Please set UVVM_PATH to your UVVM installation directory."
-    echo "Example: set UVVM_PATH /path/to/UVVM"
+    echo "Options:"
+    echo "  1. Environment variable: export UVVM_PATH=/path/to/UVVM"
+    echo "  2. Tcl variable: do \"set UVVM_PATH /path/to/UVVM; do run_questa.do\""
     quit -f
 }
 
-# Use environment variable if Tcl variable not set
-if { ![info exists UVVM_PATH] && [info exists ::env(UVVM_PATH)] } {
-    set UVVM_PATH $::env(UVVM_PATH)
+# Check OSVVM_PATH (optional)
+if { [info exists ::env(OSVVM_PATH)] } {
+    set OSVVM_PATH $::env(OSVVM_PATH)
+    echo "OSVVM_PATH set via environment: $OSVVM_PATH"
+} elseif { [info exists OSVVM_PATH] } {
+    echo "OSVVM_PATH set via Tcl variable: $OSVVM_PATH"
+} else {
+    echo "WARNING: OSVVM_PATH not set. OSVVM coverage will be skipped."
+    echo "To enable OSVVM coverage, set OSVVM_PATH to your OSVVM installation."
+    set OSVVM_PATH ""
 }
 
 # -----------------------------------------------------------------------------
@@ -96,21 +105,15 @@ vcom -2008 -work work ${UVVM_PATH}/src/uvvm_util/uvvm_util_methods.vhd
 # -----------------------------------------------------------------------------
 echo "=== Step 4: Compile OSVVM CoveragePkg ==="
 
-# Check if OSVVM_PATH is set (as Tcl variable or environment variable)
-if { [info exists OSVVM_PATH] || [info exists ::env(OSVVM_PATH)] } {
-    if { ![info exists OSVVM_PATH] && [info exists ::env(OSVVM_PATH)] } {
-        set OSVVM_PATH $::env(OSVVM_PATH)
-    }
-    
-    # Compile OSVVM CoveragePkg
+# FIX D-4: Only compile OSVVM if OSVVM_PATH is set (not placeholder)
+if { $OSVVM_PATH ne "" } {
     vcom -2008 -work work ${OSVVM_PATH}/CoveragePkg.vhd
     vcom -2008 -work work ${OSVVM_PATH}/RandomPkg.vhd
     vcom -2008 -work work ${OSVVM_PATH}/AlertLogPkg.vhd
     vcom -2008 -work work ${OSVVM_PATH}/MessagePkg.vhd
     vcom -2008 -work work ${OSVVM_PATH}/NamePkg.vhd
 } else {
-    echo "WARNING: OSVVM_PATH not set. OSVVM coverage will be skipped."
-    echo "To enable OSVVM coverage, set OSVVM_PATH to your OSVVM installation."
+    echo "Skipping OSVVM CoveragePkg (OSVVM_PATH not set)"
 }
 
 # -----------------------------------------------------------------------------
@@ -156,7 +159,8 @@ coverage add -type assertion -name assertion_coverage
 # Note: FSM coverage removed (no FSM in DUT)
 # Note: Assertion coverage linked to VHDL `assert` statements in p_overflow_check/p_underflow_check
 
-# Run until simulation completes (testbench calls `wait` at the end)
+# Run until simulation completes (testbench calls std.env.stop)
+# FIX A-1: Simulation terminates via std.env.stop(0) in tb_async_fifo.vhd
 run -all
 
 # -----------------------------------------------------------------------------
@@ -171,7 +175,7 @@ coverage report -file coverage_report.txt -details
 coverage html -dir coverage_html -title "Async FIFO Coverage Report"
 
 # OSVVM Coverage Report (if available)
-if { [info exists OSVVM_PATH] } {
+if { $OSVVM_PATH ne "" } {
     do ${OSVVM_PATH}/Scripts/WriteCoverageReport.do
 }
 
@@ -180,17 +184,13 @@ if { [info exists OSVVM_PATH] } {
 # -----------------------------------------------------------------------------
 echo "=== Step 8: Check for Errors ==="
 
-# FIX E-9: Removed ineffective `set -e` (Tcl, not bash)
-# FIX E-10: Check UVVM alert counters (UNVERIFIED: path may differ)
-# Note: shared_uvvm_status.alert_counter.error_count UNVERIFIED
-#       Using fallback: check for any ERROR/Failure in log
-
+# FIX D-5: Corrected glob patterns (no embedded quotes)
 # Check for errors in the log file
 set log_file [open "tb_async_fifo.log" r]
 set log_content [read $log_file]
 close $log_file
 
-if { [string match *"ERROR*" $log_content] || [string match *"FAILURE*" $log_content] } {
+if { [string match *ERROR* $log_content] || [string match *FAILURE* $log_content] } {
     echo "ERROR: Simulation failed! Check tb_async_fifo.log for details."
     quit -f
 } else {
