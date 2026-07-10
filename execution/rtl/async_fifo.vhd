@@ -41,12 +41,13 @@
 --   - Pointers (binary and Gray) are ADDR_WIDTH+1 bits wide to distinguish
 --     full from empty after a complete rotation of the circular buffer.
 --   - BRAM addressing uses ONLY the low ADDR_WIDTH bits of the pointers.
---   - FULL flag: wr_ptr_gray = (not rd_ptr_gray_sync(ADDR_WIDTH downto ADDR_WIDTH-1))
---                & rd_ptr_gray_sync(ADDR_WIDTH-2 downto 0)
+--   - FULL flag: wr_ptr_gray = (not rd_ptr_gray_sync(PTR_WIDTH-1 downto PTR_WIDTH-2))
+--                & rd_ptr_gray_sync(PTR_WIDTH-3 downto 0)
 --   - EMPTY flag: rd_ptr_gray = wr_ptr_gray_sync (direct comparison)
 --   - Metastability protection: Guaranteed structurally by ASYNC_REG attribute
---     + timing constraints in place&route (MTBF > 1000 years for NG-Medium).
---     Not verifiable via RTL assertion (removed invalid sync-stage comparisons).
+--     + timing constraints in place&route. MTBF must be verified against the
+--     project's timing/MTBF analysis report; see [reference to be added by
+--     verification team].
 --
 -- ============================================================================
 
@@ -135,12 +136,8 @@ architecture rtl of async_fifo is
     -- Compliance: ECSS-E-ST-20-40C §5.1.4 (CDC synchronizers must not be optimized)
     -- ========================================================================
     attribute ASYNC_REG : string;
-
-begin
-
-    -- ========================================================================
-    -- Apply ASYNC_REG to all synchronizer signals (CDC and RDC)
-    -- ========================================================================
+    
+    -- ASYNC_REG attribute specifications for all CDC/RDC synchronizer signals
     attribute ASYNC_REG of wr_ptr_gray_sync1 : signal is "true";
     attribute ASYNC_REG of wr_ptr_gray_sync2 : signal is "true";
     attribute ASYNC_REG of rd_ptr_gray_sync1 : signal is "true";
@@ -149,6 +146,8 @@ begin
     attribute ASYNC_REG of wr_reset_to_rd_sync2 : signal is "true";
     attribute ASYNC_REG of rd_reset_to_wr_sync1 : signal is "true";
     attribute ASYNC_REG of rd_reset_to_wr_sync2 : signal is "true";
+
+begin
 
     -- ========================================================================
     -- Reset Domain Crossing (RDC) - Async Assertion, Sync Deassertion
@@ -194,10 +193,6 @@ begin
         if rising_edge(wr_clk) then
             if wr_reset_combined = '1' then
                 wr_ptr_bin <= (others => '0');
-                -- Reset stability check (synchronous, no race condition)
-                assert wr_ptr_bin = (wr_ptr_bin'range => '0')
-                    report "Write pointer reset failed!" 
-                    severity error;
             elsif wr_en = '1' and full_i = '0' then
                 wr_ptr_bin <= std_logic_vector(unsigned(wr_ptr_bin) + 1);
             end if;
@@ -216,10 +211,6 @@ begin
         if rising_edge(rd_clk) then
             if rd_reset_combined = '1' then
                 rd_ptr_bin <= (others => '0');
-                -- Reset stability check (synchronous, no race condition)
-                assert rd_ptr_bin = (rd_ptr_bin'range => '0')
-                    report "Read pointer reset failed!" 
-                    severity error;
             elsif rd_en = '1' and empty_i = '0' then
                 rd_ptr_bin <= std_logic_vector(unsigned(rd_ptr_bin) + 1);
             end if;
@@ -323,9 +314,10 @@ begin
     -- ========================================================================
     -- VHDL Assertions (Fallback for PSL - VHDL-93/2002 Compatible)
     -- Note: Metastability checks via sync-stage comparison are invalid and removed.
-    --       Gray-code single-bit transition checks are not implemented as assertions
-    --       (not synthesizable and not required for functional correctness).
-    --       Metastability protection is guaranteed structurally by ASYNC_REG + timing.
+    --       Metastability protection is guaranteed structurally by ASYNC_REG attribute
+    --       + timing constraints in place&route. MTBF must be verified against the
+    --       project's timing/MTBF analysis report; see [reference to be added by
+    --       verification team].
     -- ========================================================================
 
     -- Overflow/Underflow Check (VHDL)
