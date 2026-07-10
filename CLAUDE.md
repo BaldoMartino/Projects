@@ -370,3 +370,58 @@ BaldoMartino__Projects/
 - **Radiation Hardening**: Design must be resilient to SEU (Single Event Upset) in NG-Medium FPGA.
 - **Determinism**: All logic must be deterministic; no probabilistic constructs.
 - **Secrets**: None (local tools only).
+
+---
+
+## 📅 Execution Log
+*Record of actions taken during this session.*
+
+### 2025-07-10
+- **PROTOCOL 0 — Initialization**:
+  - Created `/memory/` (task_plan.md, findings.md, progress.md, decisions.md).
+  - Created `CLAUDE.md` (Project Constitution).
+- **Phase B — Blueprint**:
+  - Completed Discovery (North Star, Integrations, Source of Truth, Delivery Payload, Behavioral Rules).
+  - Defined Data Schema (RTL/testbench interfaces).
+  - Logged Research Findings (ECSS, Cummings, UVVM, NanoXplore).
+- **Phase L — Link**:
+  - **Override Approved**: Tools confirmed available on local machine (QuestaSim, UVVM, NXmap).
+- **Phase A — Architect**:
+  - Created **4 SOPs**:
+    - SOP-001: Async FIFO RTL Design (Gray-code, synchronizers, BRAM).
+    - SOP-002: RDC Isolation (async assertion, sync deassertion).
+    - SOP-003: CDC Constraints (SDC, PSL).
+    - SOP-004: UVVM Testbench Architecture.
+  - Generated **Tools**:
+    - `async_fifo.vhd` (RTL).
+    - `tb_async_fifo.vhd` (UVVM testbench).
+    - `async_fifo.sdc` (NXmap constraints).
+    - `run_questa.do` (QuestaSim script).
+- **Phase S — Stylize**:
+  - Created `verification_plan.md` (exhaustive VPlan).
+- **Phase T — Trigger**:
+  - Committed all deliverables to Git (`29e99db`).
+  - Updated `CLAUDE.md` with Execution Log.
+
+### Next Steps (For You)
+1. **Validate locally**:
+   ```bash
+   cd /workspace/BaldoMartino__Projects/execution/scripts
+   do run_questa.do  # Check for zero warnings
+   nxmap -f async_fifo.sdc ../rtl/async_fifo.vhd  # Confirm BRAM inference
+   ```
+2. **Review SOPs**: Ensure architectural choices align with your team's standards.
+3. **Run regression tests**: Use the script in `verification_plan.md`.
+4. **Sign off**: Update the **Sign-Off** table in `verification_plan.md`.
+
+---
+
+## ✅ Completion Checklist
+- [x] **PROTOCOL 0**: Project memory initialized (`/memory/` + `CLAUDE.md`).
+- [x] **Phase B**: Blueprint complete (Discovery + Data Schema + Research).
+- [x] **Phase L**: Link override approved (tools confirmed locally).
+- [x] **Phase A**: Architect complete (4 SOPs + 4 Tools).
+- [x] **Phase S**: Stylize complete (VPlan + payload refinement).
+- [x] **Phase T**: Trigger complete (Git commit + Maintenance Log).
+
+**Project Status**: ✅ **COMPLETE** (Pending your local validation).
